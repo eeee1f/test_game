@@ -200,6 +200,48 @@ func create_ui() -> void:
 	update_ui()
 
 
+func style_title_button(button: Button, primary: bool) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.055, 0.16, 0.19, 0.96) if primary else Color(0.055, 0.075, 0.105, 0.96)
+	normal.border_width_left = 2
+	normal.border_width_top = 2
+	normal.border_width_right = 2
+	normal.border_width_bottom = 2
+	normal.border_color = Color(0.38, 0.88, 0.92) if primary else Color(0.24, 0.42, 0.48)
+	normal.corner_radius_top_left = 8
+	normal.corner_radius_top_right = 8
+	normal.corner_radius_bottom_left = 8
+	normal.corner_radius_bottom_right = 8
+	normal.content_margin_left = 20
+	normal.content_margin_right = 20
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
+
+	var hover := normal.duplicate()
+	hover.bg_color = Color(0.08, 0.24, 0.28, 1.0) if primary else Color(0.08, 0.13, 0.16, 1.0)
+	hover.border_color = Color(0.62, 1.0, 1.0) if primary else Color(0.38, 0.88, 0.92)
+
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color(0.025, 0.09, 0.11, 1.0)
+	pressed.border_color = Color(1.0, 0.82, 0.18)
+
+	var focus := hover.duplicate()
+	focus.border_width_left = 3
+	focus.border_width_top = 3
+	focus.border_width_right = 3
+	focus.border_width_bottom = 3
+	focus.border_color = Color(1.0, 0.82, 0.18)
+
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", focus)
+	button.add_theme_color_override("font_color", Color(0.88, 1.0, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.82, 0.18))
+	button.add_theme_color_override("font_focus_color", Color(1.0, 1.0, 1.0))
+
+
 func create_title_page() -> void:
 	title_panel = Control.new()
 	title_panel.name = "TitlePage"
@@ -216,25 +258,37 @@ func create_title_page() -> void:
 	glow.anchor_right = 0.5
 	glow.anchor_top = 0.5
 	glow.anchor_bottom = 0.5
-	glow.offset_left = -250
-	glow.offset_right = 250
-	glow.offset_top = -210
-	glow.offset_bottom = 210
-	glow.color = Color(0.05, 0.20, 0.25, 0.20)
+	glow.offset_left = -260
+	glow.offset_right = 260
+	glow.offset_top = -250
+	glow.offset_bottom = 250
+	glow.color = Color(0.05, 0.20, 0.25, 0.18)
 	title_panel.add_child(glow)
+
+	var accent := ColorRect.new()
+	accent.anchor_left = 0.5
+	accent.anchor_right = 0.5
+	accent.anchor_top = 0.5
+	accent.anchor_bottom = 0.5
+	accent.offset_left = -72
+	accent.offset_right = 72
+	accent.offset_top = -224
+	accent.offset_bottom = -220
+	accent.color = Color(0.38, 0.88, 0.92)
+	title_panel.add_child(accent)
 
 	var title_box := VBoxContainer.new()
 	title_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	title_box.position = Vector2(-280, -180)
-	title_box.custom_minimum_size = Vector2(560, 360)
-	title_box.add_theme_constant_override("separation", 18)
+	title_box.position = Vector2(-280, -205)
+	title_box.custom_minimum_size = Vector2(560, 410)
+	title_box.add_theme_constant_override("separation", 14)
 	title_panel.add_child(title_box)
 
 	var title_label := Label.new()
 	title_heading_label = title_label
 	title_label.text = "NEON\nSURVIVORS"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.add_theme_font_size_override("font_size", 72)
+	title_label.add_theme_font_size_override("font_size", 68)
 	title_label.add_theme_color_override("font_color", Color(0.82, 1.0, 0.96))
 	title_box.add_child(title_label)
 
@@ -248,17 +302,19 @@ func create_title_page() -> void:
 
 	title_start_button = Button.new()
 	title_start_button.text = "START"
-	title_start_button.custom_minimum_size = Vector2(260, 64)
+	title_start_button.custom_minimum_size = Vector2(300, 68)
 	title_start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title_start_button.add_theme_font_size_override("font_size", 28)
+	style_title_button(title_start_button, true)
 	title_start_button.pressed.connect(show_tutorial)
 	title_box.add_child(title_start_button)
 
 	title_settings_button = Button.new()
 	title_settings_button.text = "SETTINGS"
-	title_settings_button.custom_minimum_size = Vector2(260, 56)
+	title_settings_button.custom_minimum_size = Vector2(300, 58)
 	title_settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title_settings_button.add_theme_font_size_override("font_size", 22)
+	style_title_button(title_settings_button, false)
 	title_settings_button.pressed.connect(show_settings)
 	title_box.add_child(title_settings_button)
 
