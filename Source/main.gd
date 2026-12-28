@@ -43,17 +43,40 @@ var stage_label: Label
 var gameplay_ui: Control
 var title_panel: Control
 var tutorial_panel: Control
+var settings_panel: Control
 var title_start_button: Button
+var title_settings_button: Button
 var tutorial_start_button: Button
 var tutorial_back_button: Button
+var settings_back_button: Button
+var difficulty_option: OptionButton
+var language_option: OptionButton
+var reduced_effects_check: CheckButton
+var status_hud_check: CheckButton
+var title_heading_label: Label
+var title_subtitle_label: Label
+var enter_hint_label: Label
+var tutorial_heading_label: Label
+var settings_heading_label: Label
+var difficulty_label: Label
+var language_label: Label
+var tutorial_card_titles: Array[Label] = []
+var tutorial_card_controls: Array[Label] = []
+var tutorial_card_details: Array[Label] = []
 
-enum GameScreen { TITLE, TUTORIAL, PLAYING }
+enum GameScreen { TITLE, TUTORIAL, SETTINGS, PLAYING }
 var screen := GameScreen.TITLE
+var difficulty_index := 1
+var reduced_effects := false
+var show_status_hud := true
+var language_index := 0
+const SETTINGS_PATH := "user://neon_survivors_settings.cfg"
 
 
 func _ready() -> void:
 	z_index = -100
 	queue_redraw()
+	load_settings()
 	create_ui()
 	show_title()
 
@@ -172,6 +195,8 @@ func create_ui() -> void:
 
 	create_title_page()
 	create_tutorial_page()
+	create_settings_page()
+	update_language()
 	update_ui()
 
 
@@ -206,6 +231,7 @@ func create_title_page() -> void:
 	title_panel.add_child(title_box)
 
 	var title_label := Label.new()
+	title_heading_label = title_label
 	title_label.text = "NEON\nSURVIVORS"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 72)
@@ -213,6 +239,7 @@ func create_title_page() -> void:
 	title_box.add_child(title_label)
 
 	var subtitle := Label.new()
+	title_subtitle_label = subtitle
 	subtitle.text = "5 STAGES  //  1 SURVIVOR"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 22)
@@ -227,7 +254,16 @@ func create_title_page() -> void:
 	title_start_button.pressed.connect(show_tutorial)
 	title_box.add_child(title_start_button)
 
+	title_settings_button = Button.new()
+	title_settings_button.text = "SETTINGS"
+	title_settings_button.custom_minimum_size = Vector2(260, 56)
+	title_settings_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_settings_button.add_theme_font_size_override("font_size", 22)
+	title_settings_button.pressed.connect(show_settings)
+	title_box.add_child(title_settings_button)
+
 	var enter_hint := Label.new()
+	enter_hint_label = enter_hint
 	enter_hint.text = "PRESS ENTER"
 	enter_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	enter_hint.add_theme_font_size_override("font_size", 14)
@@ -256,6 +292,8 @@ func create_tutorial_page() -> void:
 	tutorial_panel.add_child(root)
 
 	var heading := Label.new()
+	tutorial_heading_label = heading
+	heading.name = "TutorialHeading"
 	heading.text = "HOW TO SURVIVE"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 48)
@@ -333,6 +371,7 @@ func create_tutorial_card(card_title: String, control_text: String, description:
 	panel.add_child(box)
 
 	var title := Label.new()
+	tutorial_card_titles.append(title)
 	title.text = card_title
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
@@ -340,6 +379,7 @@ func create_tutorial_card(card_title: String, control_text: String, description:
 	box.add_child(title)
 
 	var control := Label.new()
+	tutorial_card_controls.append(control)
 	control.text = control_text
 	control.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	control.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -349,6 +389,7 @@ func create_tutorial_card(card_title: String, control_text: String, description:
 	box.add_child(control)
 
 	var details := Label.new()
+	tutorial_card_details.append(details)
 	details.text = description
 	details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -359,10 +400,214 @@ func create_tutorial_card(card_title: String, control_text: String, description:
 	return panel
 
 
+func create_settings_page() -> void:
+	settings_panel = Control.new()
+	settings_panel.name = "SettingsPage"
+	settings_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(settings_panel)
+
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.018, 0.025, 0.045, 0.98)
+	settings_panel.add_child(backdrop)
+
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	root.position = Vector2(-300, -250)
+	root.custom_minimum_size = Vector2(600, 500)
+	root.add_theme_constant_override("separation", 18)
+	settings_panel.add_child(root)
+
+	var heading := Label.new()
+	settings_heading_label = heading
+	heading.text = "SETTINGS"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 48)
+	heading.add_theme_color_override("font_color", Color(0.82, 1.0, 0.96))
+	root.add_child(heading)
+
+	var language_row := HBoxContainer.new()
+	language_row.custom_minimum_size = Vector2(600, 58)
+	language_row.add_theme_constant_override("separation", 20)
+	root.add_child(language_row)
+
+	language_label = Label.new()
+	language_label.text = "LANGUAGE"
+	language_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	language_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	language_label.add_theme_font_size_override("font_size", 20)
+	language_row.add_child(language_label)
+
+	language_option = OptionButton.new()
+	language_option.add_item("한국어")
+	language_option.add_item("English")
+	language_option.selected = language_index
+	language_option.custom_minimum_size = Vector2(220, 48)
+	language_option.item_selected.connect(func(index: int) -> void:
+		language_index = index
+		save_settings()
+		update_language()
+	)
+	language_row.add_child(language_option)
+
+	var difficulty_row := HBoxContainer.new()
+	difficulty_row.custom_minimum_size = Vector2(600, 58)
+	difficulty_row.add_theme_constant_override("separation", 20)
+	root.add_child(difficulty_row)
+
+	var difficulty_label_text := Label.new()
+	difficulty_label = difficulty_label_text
+	difficulty_label_text.text = "DIFFICULTY"
+	difficulty_label_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	difficulty_label_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	difficulty_label_text.add_theme_font_size_override("font_size", 20)
+	difficulty_row.add_child(difficulty_label_text)
+
+	difficulty_option = OptionButton.new()
+	difficulty_option.add_item("Relaxed")
+	difficulty_option.add_item("Standard")
+	difficulty_option.add_item("Hard")
+	difficulty_option.selected = difficulty_index
+	difficulty_option.custom_minimum_size = Vector2(220, 48)
+	difficulty_option.item_selected.connect(func(index: int) -> void:
+		difficulty_index = index
+		save_settings()
+	)
+	difficulty_row.add_child(difficulty_option)
+
+	reduced_effects_check = CheckButton.new()
+	reduced_effects_check.text = "REDUCE DAMAGE FLASHES"
+	reduced_effects_check.button_pressed = reduced_effects
+	reduced_effects_check.custom_minimum_size = Vector2(600, 52)
+	reduced_effects_check.add_theme_font_size_override("font_size", 20)
+	reduced_effects_check.toggled.connect(func(enabled: bool) -> void:
+		reduced_effects = enabled
+		save_settings()
+	)
+	root.add_child(reduced_effects_check)
+
+	status_hud_check = CheckButton.new()
+	status_hud_check.text = "SHOW IN-GAME STATUS HUD"
+	status_hud_check.button_pressed = show_status_hud
+	status_hud_check.custom_minimum_size = Vector2(600, 52)
+	status_hud_check.add_theme_font_size_override("font_size", 20)
+	status_hud_check.toggled.connect(func(enabled: bool) -> void:
+		show_status_hud = enabled
+		save_settings()
+		update_status_visibility()
+	)
+	root.add_child(status_hud_check)
+
+	settings_back_button = Button.new()
+	settings_back_button.text = "SAVE & BACK"
+	settings_back_button.custom_minimum_size = Vector2(260, 56)
+	settings_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	settings_back_button.add_theme_font_size_override("font_size", 22)
+	settings_back_button.pressed.connect(show_title)
+	root.add_child(settings_back_button)
+
+
+func load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	difficulty_index = clampi(config.get_value("game", "difficulty", 1), 0, 2)
+	reduced_effects = config.get_value("game", "reduced_effects", false)
+	show_status_hud = config.get_value("game", "show_status_hud", true)
+	language_index = clampi(config.get_value("game", "language", 0), 0, 1)
+
+
+func save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("game", "difficulty", difficulty_index)
+	config.set_value("game", "reduced_effects", reduced_effects)
+	config.set_value("game", "show_status_hud", show_status_hud)
+	config.set_value("game", "language", language_index)
+	config.save(SETTINGS_PATH)
+
+
+func update_language() -> void:
+	var korean := language_index == 0
+	if title_start_button:
+		title_start_button.text = "시작" if korean else "START"
+	if title_settings_button:
+		title_settings_button.text = "세팅" if korean else "SETTINGS"
+	if title_subtitle_label:
+		title_subtitle_label.text = "5개 스테이지  //  1명의 생존자" if korean else "5 STAGES  //  1 SURVIVOR"
+	if enter_hint_label:
+		enter_hint_label.text = "ENTER 키를 누르세요" if korean else "PRESS ENTER"
+	if tutorial_heading_label:
+		tutorial_heading_label.text = "생존 방법" if korean else "HOW TO SURVIVE"
+	if tutorial_back_button:
+		tutorial_back_button.text = "뒤로" if korean else "BACK"
+	if tutorial_start_button:
+		tutorial_start_button.text = "아레나 입장" if korean else "ENTER THE ARENA"
+	if settings_heading_label:
+		settings_heading_label.text = "세팅" if korean else "SETTINGS"
+	if language_label:
+		language_label.text = "언어" if korean else "LANGUAGE"
+	if difficulty_label:
+		difficulty_label.text = "난이도" if korean else "DIFFICULTY"
+	if reduced_effects_check:
+		reduced_effects_check.text = "피격 플래시 줄이기" if korean else "REDUCE DAMAGE FLASHES"
+	if status_hud_check:
+		status_hud_check.text = "게임 상태 HUD 표시" if korean else "SHOW IN-GAME STATUS HUD"
+	if settings_back_button:
+		settings_back_button.text = "저장하고 뒤로" if korean else "SAVE & BACK"
+	if difficulty_option:
+		difficulty_option.clear()
+		if korean:
+			difficulty_option.add_item("편안함")
+			difficulty_option.add_item("표준")
+			difficulty_option.add_item("어려움")
+		else:
+			difficulty_option.add_item("Relaxed")
+			difficulty_option.add_item("Standard")
+			difficulty_option.add_item("Hard")
+		difficulty_option.selected = difficulty_index
+	if language_option:
+		language_option.selected = language_index
+
+	if tutorial_card_titles.size() >= 4:
+		if korean:
+			tutorial_card_titles[0].text = "이동"
+			tutorial_card_controls[0].text = "W  A  S  D"
+			tutorial_card_details[0].text = "아레나를 돌아다니세요.\n적과 접촉하지 마세요."
+			tutorial_card_titles[1].text = "대시"
+			tutorial_card_controls[1].text = "SHIFT"
+			tutorial_card_details[1].text = "이동 방향으로 빠르게 돌진하세요.\n2.2초마다 재충전됩니다."
+			tutorial_card_titles[2].text = "전투"
+			tutorial_card_controls[2].text = "자동 사격"
+			tutorial_card_details[2].text = "가장 가까운 적을 자동으로 조준해\n발사합니다."
+			tutorial_card_titles[3].text = "생존"
+			tutorial_card_controls[3].text = "5개 스테이지"
+			tutorial_card_details[3].text = "XP를 수집해 레벨업하고,\n보스를 처치해 최종 스테이지를 클리어하세요."
+		else:
+			tutorial_card_titles[0].text = "MOVE"
+			tutorial_card_controls[0].text = "W  A  S  D"
+			tutorial_card_details[0].text = "Move around the arena.\nStay away from enemy contact."
+			tutorial_card_titles[1].text = "DASH"
+			tutorial_card_controls[1].text = "SHIFT"
+			tutorial_card_details[1].text = "Dash in your movement direction.\nRecharges every 2.2 seconds."
+			tutorial_card_titles[2].text = "FIGHT"
+			tutorial_card_controls[2].text = "AUTO FIRE"
+			tutorial_card_details[2].text = "Your weapon aims and fires at\nthe nearest enemy automatically."
+			tutorial_card_titles[3].text = "SURVIVE"
+			tutorial_card_controls[3].text = "5 STAGES"
+			tutorial_card_details[3].text = "Collect XP, level up, defeat\nbosses, and clear the final stage."
+	update_ui()
+
+
+func update_status_visibility() -> void:
+	if gameplay_ui:
+		gameplay_ui.visible = show_status_hud if screen == GameScreen.PLAYING else false
+
+
 func show_title() -> void:
 	screen = GameScreen.TITLE
 	title_panel.visible = true
 	tutorial_panel.visible = false
+	settings_panel.visible = false
 	gameplay_ui.visible = false
 	result_label.visible = false
 	stage_label.visible = false
@@ -373,15 +618,31 @@ func show_tutorial() -> void:
 	screen = GameScreen.TUTORIAL
 	title_panel.visible = false
 	tutorial_panel.visible = true
+	settings_panel.visible = false
 	gameplay_ui.visible = false
 	tutorial_start_button.grab_focus()
+
+
+func show_settings() -> void:
+	screen = GameScreen.SETTINGS
+	title_panel.visible = false
+	tutorial_panel.visible = false
+	settings_panel.visible = true
+	gameplay_ui.visible = false
+	update_language()
+	difficulty_option.selected = difficulty_index
+	language_option.selected = language_index
+	reduced_effects_check.button_pressed = reduced_effects
+	status_hud_check.button_pressed = show_status_hud
+	settings_back_button.grab_focus()
 
 
 func begin_game() -> void:
 	screen = GameScreen.PLAYING
 	title_panel.visible = false
 	tutorial_panel.visible = false
-	gameplay_ui.visible = true
+	settings_panel.visible = false
+	gameplay_ui.visible = show_status_hud
 	result_label.visible = false
 	stage_label.visible = true
 	create_player()
@@ -392,6 +653,8 @@ func create_player() -> void:
 	player = CharacterBody2D.new()
 	player.set_script(PlayerScript)
 	player.position = get_viewport_rect().size * 0.5
+	player.reduced_effects = reduced_effects
+	player.damage_multiplier = [0.75, 1.0, 1.35][difficulty_index]
 	add_child(player)
 
 
@@ -405,6 +668,12 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("ui_accept"):
 			begin_game()
 		elif Input.is_action_just_pressed("ui_cancel"):
+			show_title()
+		return
+
+	if screen == GameScreen.SETTINGS:
+		if Input.is_action_just_pressed("ui_cancel"):
+			save_settings()
 			show_title()
 		return
 
@@ -529,8 +798,10 @@ func spawn_enemy_at(enemy_position: Vector2) -> void:
 	enemy.set_script(EnemyScript)
 	enemy.position = enemy_position
 	enemy.target = player
-	enemy.speed = randf_range(72.0, 105.0) + elapsed * 0.18 + stage_index * 8.0
-	enemy.health = 2 + int(elapsed / 30.0) + stage_index
+	var difficulty_speed_multiplier: float = [0.90, 1.0, 1.18][difficulty_index]
+	var difficulty_health_bonus: int = [0, 0, 1][difficulty_index]
+	enemy.speed = (randf_range(72.0, 105.0) + elapsed * 0.18 + stage_index * 8.0) * difficulty_speed_multiplier
+	enemy.health = 2 + int(elapsed / 30.0) + stage_index + difficulty_health_bonus
 	enemy.variant = randi_range(0, 2)
 	add_child(enemy)
 
@@ -541,8 +812,8 @@ func spawn_boss() -> void:
 	enemy.set_script(EnemyScript)
 	enemy.position = Vector2(get_viewport_rect().size.x * 0.5, -80)
 	enemy.target = player
-	enemy.speed = 58.0 + stage_index * 5.0
-	enemy.health = 24 + stage_index * 12
+	enemy.speed = (58.0 + stage_index * 5.0) * [0.90, 1.0, 1.18][difficulty_index]
+	enemy.health = 24 + stage_index * 12 + [0, 0, 10][difficulty_index]
 	enemy.variant = 3
 	add_child(enemy)
 	boss = enemy
@@ -596,33 +867,36 @@ func update_ui() -> void:
 	if time_label == null or status_label == null:
 		return
 	var seconds := int(elapsed)
-	time_label.text = "TIME  %02d:%02d" % [seconds / 60, seconds % 60]
+	var korean := language_index == 0
+	var display_stage_names := ["네온 외곽", "독성 구역", "크리스탈 유적", "보이드 하이웨이", "코어"] if korean else stage_names
+	time_label.text = ("시간 " if korean else "TIME  ") + "%02d:%02d" % [seconds / 60, seconds % 60]
 	if stage_label:
-		stage_label.text = "STAGE %d/5 — %s" % [stage_index + 1, stage_names[stage_index]]
+		stage_label.text = ("스테이지 " if korean else "STAGE ") + "%d/5 — %s" % [stage_index + 1, display_stage_names[stage_index]]
 		stage_label.modulate.a = 1.0 if stage_banner_time > 0.0 else 0.0
-	status_label.text = "STAGE %d/5  %s  LV %d  HP %d/%d  XP %d/%d  KILLS %d" % [
+	status_label.text = ("스테이지 " if korean else "STAGE ") + "%d/5  %s  LV %d  HP %d/%d  XP %d/%d  %s %d" % [
 		stage_index + 1,
-		stage_names[stage_index],
+		display_stage_names[stage_index],
 		level,
 		int(player.current_health) if player else 0,
 		int(player.max_health) if player else 100,
 		xp,
 		xp_to_next,
+		"처치" if korean else "KILLS",
 		kills,
 	]
-	status_label.text += "  WEAPON " + weapon_names[weapon_index]
-	status_label.text += "  SCORE %d" % score
+	status_label.text += ("  무기 " if korean else "  WEAPON ") + weapon_names[weapon_index]
+	status_label.text += ("  점수 %d" if korean else "  SCORE %d") % score
 	if combo > 1:
-		status_label.text += "  COMBO x%d" % combo
+		status_label.text += ("  콤보 x%d" if korean else "  COMBO x%d") % combo
 
 
 func end_game() -> void:
 	game_over = true
 	result_label.visible = true
-	result_label.text = "GAME OVER\nScore: %d\nPress Enter to retry" % score
+	result_label.text = ("게임 오버\n점수: %d\nEnter를 눌러 다시 시작" if language_index == 0 else "GAME OVER\nScore: %d\nPress Enter to retry") % score
 
 
 func end_victory() -> void:
 	game_over = true
 	result_label.visible = true
-	result_label.text = "STAGE 5 CLEARED!\nScore: %d\nPress Enter to retry" % score
+	result_label.text = ("스테이지 5 클리어!\n점수: %d\nEnter를 눌러 다시 시작" if language_index == 0 else "STAGE 5 CLEARED!\nScore: %d\nPress Enter to retry") % score

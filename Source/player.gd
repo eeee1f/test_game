@@ -7,6 +7,8 @@ var invulnerable_time := 0.0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector2.ZERO
+var damage_multiplier := 1.0
+var reduced_effects := false
 
 
 func _ready() -> void:
@@ -52,7 +54,7 @@ func _physics_process(delta: float) -> void:
 func take_damage(amount: int) -> void:
 	if invulnerable_time > 0.0:
 		return
-	current_health -= amount
+	current_health -= maxi(1, int(float(amount) * damage_multiplier))
 	invulnerable_time = 0.8
 	queue_redraw()
 
@@ -75,6 +77,6 @@ func _draw() -> void:
 	draw_rect(Rect2(-5, -9, 3, 3), Color(0.08, 0.12, 0.18))
 	draw_rect(Rect2(3, -9, 3, 3), Color(0.08, 0.12, 0.18))
 	draw_rect(Rect2(-2, -3, 4, 2), Color(0.42, 1.0, 0.86))
-	if invulnerable_time > 0.0:
+	if invulnerable_time > 0.0 and not reduced_effects:
 		draw_rect(Rect2(-18, -24, 36, 2), Color(1, 1, 1, 0.7))
 		draw_rect(Rect2(-18, 14, 36, 2), Color(1, 1, 1, 0.7))
