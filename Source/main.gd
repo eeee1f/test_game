@@ -40,13 +40,22 @@ var time_label: Label
 var status_label: Label
 var result_label: Label
 var stage_label: Label
+var gameplay_ui: Control
+var title_panel: Control
+var tutorial_panel: Control
+var title_start_button: Button
+var tutorial_start_button: Button
+var tutorial_back_button: Button
+
+enum GameScreen { TITLE, TUTORIAL, PLAYING }
+var screen := GameScreen.TITLE
 
 
 func _ready() -> void:
 	z_index = -100
 	queue_redraw()
 	create_ui()
-	create_player()
+	show_title()
 
 
 func _draw() -> void:
@@ -122,6 +131,8 @@ func create_ui() -> void:
 	margin.add_theme_constant_override("margin_left", 24)
 	margin.add_theme_constant_override("margin_top", 18)
 	ui.add_child(margin)
+	gameplay_ui = margin
+	gameplay_ui.visible = false
 
 	var box := VBoxContainer.new()
 	box.name = "VBoxContainer"
@@ -156,7 +167,224 @@ func create_ui() -> void:
 	result_label.offset_left = -300
 	result_label.offset_right = 300
 	result_label.add_theme_font_size_override("font_size", 32)
+	result_label.visible = false
 	ui.add_child(result_label)
+
+	create_title_page()
+	create_tutorial_page()
+	update_ui()
+
+
+func create_title_page() -> void:
+	title_panel = Control.new()
+	title_panel.name = "TitlePage"
+	title_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(title_panel)
+
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.018, 0.025, 0.045, 0.96)
+	title_panel.add_child(backdrop)
+
+	var glow := ColorRect.new()
+	glow.anchor_left = 0.5
+	glow.anchor_right = 0.5
+	glow.anchor_top = 0.5
+	glow.anchor_bottom = 0.5
+	glow.offset_left = -250
+	glow.offset_right = 250
+	glow.offset_top = -210
+	glow.offset_bottom = 210
+	glow.color = Color(0.05, 0.20, 0.25, 0.20)
+	title_panel.add_child(glow)
+
+	var title_box := VBoxContainer.new()
+	title_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	title_box.position = Vector2(-280, -180)
+	title_box.custom_minimum_size = Vector2(560, 360)
+	title_box.add_theme_constant_override("separation", 18)
+	title_panel.add_child(title_box)
+
+	var title_label := Label.new()
+	title_label.text = "NEON\nSURVIVORS"
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 72)
+	title_label.add_theme_color_override("font_color", Color(0.82, 1.0, 0.96))
+	title_box.add_child(title_label)
+
+	var subtitle := Label.new()
+	subtitle.text = "5 STAGES  //  1 SURVIVOR"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 22)
+	subtitle.add_theme_color_override("font_color", Color(0.38, 0.88, 0.92))
+	title_box.add_child(subtitle)
+
+	title_start_button = Button.new()
+	title_start_button.text = "START"
+	title_start_button.custom_minimum_size = Vector2(260, 64)
+	title_start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_start_button.add_theme_font_size_override("font_size", 28)
+	title_start_button.pressed.connect(show_tutorial)
+	title_box.add_child(title_start_button)
+
+	var enter_hint := Label.new()
+	enter_hint.text = "PRESS ENTER"
+	enter_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	enter_hint.add_theme_font_size_override("font_size", 14)
+	enter_hint.add_theme_color_override("font_color", Color(0.55, 0.68, 0.72))
+	title_box.add_child(enter_hint)
+
+
+func create_tutorial_page() -> void:
+	tutorial_panel = Control.new()
+	tutorial_panel.name = "TutorialPage"
+	tutorial_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(tutorial_panel)
+
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.018, 0.025, 0.045, 0.98)
+	tutorial_panel.add_child(backdrop)
+
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 110
+	root.offset_right = -110
+	root.offset_top = 58
+	root.offset_bottom = -46
+	root.add_theme_constant_override("separation", 20)
+	tutorial_panel.add_child(root)
+
+	var heading := Label.new()
+	heading.text = "HOW TO SURVIVE"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 48)
+	heading.add_theme_color_override("font_color", Color(0.82, 1.0, 0.96))
+	root.add_child(heading)
+
+	var cards := HBoxContainer.new()
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 18)
+	root.add_child(cards)
+
+	cards.add_child(create_tutorial_card(
+		"MOVE",
+		"W  A  S  D",
+		"Move around the arena.\nStay away from enemy contact."
+	))
+	cards.add_child(create_tutorial_card(
+		"DASH",
+		"SHIFT",
+		"Dash in your movement direction.\nRecharges every 2.2 seconds."
+	))
+	cards.add_child(create_tutorial_card(
+		"FIGHT",
+		"AUTO FIRE",
+		"Your weapon aims and fires at\nthe nearest enemy automatically."
+	))
+	cards.add_child(create_tutorial_card(
+		"SURVIVE",
+		"5 STAGES",
+		"Collect XP, level up, defeat\nbosses, and clear the final stage."
+	))
+
+	var actions := HBoxContainer.new()
+	actions.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	root.add_child(actions)
+
+	tutorial_back_button = Button.new()
+	tutorial_back_button.text = "BACK"
+	tutorial_back_button.custom_minimum_size = Vector2(180, 56)
+	tutorial_back_button.add_theme_font_size_override("font_size", 22)
+	tutorial_back_button.pressed.connect(show_title)
+	actions.add_child(tutorial_back_button)
+
+	tutorial_start_button = Button.new()
+	tutorial_start_button.text = "ENTER THE ARENA"
+	tutorial_start_button.custom_minimum_size = Vector2(280, 56)
+	tutorial_start_button.add_theme_font_size_override("font_size", 22)
+	tutorial_start_button.pressed.connect(begin_game)
+	actions.add_child(tutorial_start_button)
+
+
+func create_tutorial_card(card_title: String, control_text: String, description: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.09, 0.12, 0.92)
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.16, 0.58, 0.64, 0.78)
+	style.corner_radius_top_left = 8
+	style.corner_radius_top_right = 8
+	style.corner_radius_bottom_left = 8
+	style.corner_radius_bottom_right = 8
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 24
+	style.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", style)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+
+	var title := Label.new()
+	title.text = card_title
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.38, 0.88, 0.92))
+	box.add_child(title)
+
+	var control := Label.new()
+	control.text = control_text
+	control.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	control.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	control.custom_minimum_size = Vector2(0, 90)
+	control.add_theme_font_size_override("font_size", 26)
+	control.add_theme_color_override("font_color", Color(1.0, 0.82, 0.18))
+	box.add_child(control)
+
+	var details := Label.new()
+	details.text = description
+	details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.add_theme_font_size_override("font_size", 16)
+	details.add_theme_color_override("font_color", Color(0.78, 0.86, 0.86))
+	box.add_child(details)
+
+	return panel
+
+
+func show_title() -> void:
+	screen = GameScreen.TITLE
+	title_panel.visible = true
+	tutorial_panel.visible = false
+	gameplay_ui.visible = false
+	result_label.visible = false
+	stage_label.visible = false
+	title_start_button.grab_focus()
+
+
+func show_tutorial() -> void:
+	screen = GameScreen.TUTORIAL
+	title_panel.visible = false
+	tutorial_panel.visible = true
+	gameplay_ui.visible = false
+	tutorial_start_button.grab_focus()
+
+
+func begin_game() -> void:
+	screen = GameScreen.PLAYING
+	title_panel.visible = false
+	tutorial_panel.visible = false
+	gameplay_ui.visible = true
+	result_label.visible = false
+	stage_label.visible = true
+	create_player()
 	update_ui()
 
 
@@ -168,6 +396,18 @@ func create_player() -> void:
 
 
 func _process(delta: float) -> void:
+	if screen == GameScreen.TITLE:
+		if Input.is_action_just_pressed("ui_accept"):
+			show_tutorial()
+		return
+
+	if screen == GameScreen.TUTORIAL:
+		if Input.is_action_just_pressed("ui_accept"):
+			begin_game()
+		elif Input.is_action_just_pressed("ui_cancel"):
+			show_title()
+		return
+
 	if game_over:
 		if Input.is_action_just_pressed("ui_accept"):
 			get_tree().reload_current_scene()
@@ -378,9 +618,11 @@ func update_ui() -> void:
 
 func end_game() -> void:
 	game_over = true
+	result_label.visible = true
 	result_label.text = "GAME OVER\nScore: %d\nPress Enter to retry" % score
 
 
 func end_victory() -> void:
 	game_over = true
+	result_label.visible = true
 	result_label.text = "STAGE 5 CLEARED!\nScore: %d\nPress Enter to retry" % score
